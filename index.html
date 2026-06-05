@@ -156,12 +156,12 @@
   .avoid {
     margin: 2.6rem 0 0;
     display: flex; gap: 1rem; align-items: flex-start;
-    background: linear-gradient(180deg, #fbeceb, #f8e3e1);
+    background: #fbeceb;
     border: 1px solid #eebfbb;
     border-left: 5px solid var(--nys-warn);
-    border-radius: var(--nys-radius);
+    /* square the left corners so the accent reads as a flat spine, not a pill */
+    border-radius: 0 var(--nys-radius) var(--nys-radius) 0;
     padding: 1.05rem 1.25rem;
-    box-shadow: var(--nys-shadow-sm);
   }
   .avoid .tag {
     font-family: "JetBrains Mono", monospace; font-size: .7rem; font-weight: 700;
@@ -362,7 +362,8 @@
     display: flex; gap: .85rem; align-items: flex-start;
     background: var(--nys-surface);
     border: 1px solid var(--nys-line); border-left: 4px solid var(--nys-accent-2);
-    border-radius: var(--nys-radius-sm);
+    /* square the left corners so the accent reads as a flat spine, not a pill */
+    border-radius: 0 var(--nys-radius-sm) var(--nys-radius-sm) 0;
     padding: .9rem 1.1rem; font-size: .94rem;
   }
   .limit[data-kind="warn"] { border-left-color: var(--nys-amber); }
