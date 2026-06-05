@@ -1,0 +1,1476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Who Can Style What — Five Strategies for Shadow-DOM Components</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,900&family=Public+Sans:wght@400;450;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+
+<style>
+  /* ----- Page chrome tokens (--nys-*) : on-brand but neutral ----- */
+  :root {
+    --nys-ink:        #1d2630;
+    --nys-ink-soft:   #56616f;
+    --nys-ink-faint:  #8a93a0;
+    --nys-paper:      #ece5d7;
+    --nys-surface:    #fbf8f1;
+    --nys-surface-2:  #f4efe4;
+    --nys-accent:     #1b4965;
+    --nys-accent-2:   #2b6e8f;
+    --nys-warn:       #9b2226;
+    --nys-amber:      #b45309;
+    --nys-good:       #1f6f43;
+    --nys-line:       #ddd5c6;
+    --nys-line-2:     #cabfa9;
+    --nys-radius:     14px;
+    --nys-radius-sm:  8px;
+    --nys-shadow:     0 1px 2px rgba(29,38,48,.05), 0 18px 40px -26px rgba(29,38,48,.45);
+    --nys-shadow-sm:  0 1px 2px rgba(29,38,48,.06), 0 8px 18px -14px rgba(29,38,48,.4);
+
+    /* code block palette (dark) */
+    --code-bg:    #16202e;
+    --code-bg-2:  #111a26;
+    --code-edge:  #25344a;
+    --code-text:  #cdd7e4;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; scroll-padding-top: 92px; }
+
+  body {
+    margin: 0;
+    font-family: "Public Sans", system-ui, sans-serif;
+    font-weight: 450;
+    color: var(--nys-ink);
+    line-height: 1.6;
+    background-color: var(--nys-paper);
+    background-image:
+      radial-gradient(1200px 700px at 88% -8%, rgba(43,110,143,.12), transparent 60%),
+      radial-gradient(900px 600px at -6% 4%, rgba(180,83,9,.08), transparent 55%);
+    background-attachment: fixed;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection { background: var(--nys-accent); color: #fff; }
+
+  /* ---------------- Header / nav ---------------- */
+  .topbar {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(236,229,215,.82);
+    backdrop-filter: saturate(140%) blur(12px);
+    border-bottom: 1px solid var(--nys-line);
+  }
+  .topbar__inner {
+    max-width: 1120px; margin: 0 auto;
+    padding: .7rem clamp(1rem, 4vw, 2.5rem);
+    display: flex; align-items: center; gap: 1.2rem; flex-wrap: wrap;
+  }
+  .brand {
+    font-family: "Fraunces", Georgia, serif;
+    font-weight: 600; font-size: 1.02rem; letter-spacing: -.01em;
+    display: flex; align-items: center; gap: .55rem; white-space: nowrap;
+  }
+  .brand .dot {
+    width: 11px; height: 11px; border-radius: 50%;
+    background: var(--nys-accent);
+    box-shadow: 0 0 0 3px rgba(27,73,101,.18);
+  }
+  .topnav { margin-left: auto; display: flex; gap: .15rem; flex-wrap: wrap; }
+  .topnav a {
+    font-size: .8rem; font-weight: 500; text-decoration: none;
+    color: var(--nys-ink-soft);
+    padding: .34rem .6rem; border-radius: 99px;
+    display: inline-flex; align-items: baseline; gap: .4rem;
+    transition: background .15s, color .15s;
+  }
+  .topnav a .n {
+    font-family: "JetBrains Mono", monospace; font-size: .68rem;
+    color: var(--nys-ink-faint);
+  }
+  .topnav a:hover { background: var(--nys-surface); color: var(--nys-ink); }
+  .topnav a.active { background: var(--nys-accent); color: #fff; }
+  .topnav a.active .n { color: rgba(255,255,255,.7); }
+
+  /* ---------------- Layout shell ---------------- */
+  main { max-width: 1120px; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 2.5rem) 6rem; }
+
+  /* ---------------- Hero ---------------- */
+  .hero { padding: clamp(2.4rem, 7vw, 4.6rem) 0 2rem; }
+  .eyebrow {
+    font-family: "JetBrains Mono", monospace;
+    font-size: .73rem; letter-spacing: .22em; text-transform: uppercase;
+    color: var(--nys-accent-2); font-weight: 500; margin: 0 0 1.1rem;
+  }
+  .hero h1 {
+    font-family: "Fraunces", Georgia, serif;
+    font-weight: 600; font-size: clamp(2.3rem, 6vw, 4rem);
+    line-height: 1.02; letter-spacing: -.02em; margin: 0 0 1.2rem;
+    max-width: 16ch;
+  }
+  .hero h1 em { font-style: italic; color: var(--nys-accent); }
+  .hero .sub {
+    font-size: clamp(1.02rem, 2.2vw, 1.2rem);
+    color: var(--nys-ink-soft); max-width: 64ch; margin: 0 0 1.6rem;
+  }
+  .hero .sub strong { color: var(--nys-ink); font-weight: 600; }
+
+  /* spectrum */
+  .spectrum { margin: 2.4rem 0 .4rem; }
+  .spectrum__track {
+    height: 8px; border-radius: 99px;
+    background: linear-gradient(90deg,
+      var(--nys-accent) 0%, var(--nys-accent-2) 32%,
+      #6f9aae 56%, #b9924e 80%, var(--nys-amber) 100%);
+    position: relative;
+  }
+  .spectrum__labels {
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    margin-top: .7rem; gap: .5rem;
+  }
+  .spectrum__labels a {
+    text-decoration: none; color: inherit;
+    text-align: center; padding: .2rem;
+    border-radius: var(--nys-radius-sm);
+    transition: background .15s;
+  }
+  .spectrum__labels a:hover { background: var(--nys-surface); }
+  .spectrum__labels .s-name {
+    font-weight: 600; font-size: .86rem; display: block; color: var(--nys-ink);
+  }
+  .spectrum__labels .s-mech {
+    font-family: "JetBrains Mono", monospace; font-size: .68rem;
+    color: var(--nys-ink-faint); display: block; margin-top: .15rem;
+  }
+  .spectrum__ends {
+    display: flex; justify-content: space-between;
+    font-size: .72rem; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--nys-ink-faint); margin-bottom: .7rem; font-weight: 600;
+  }
+
+  /* avoid callout */
+  .avoid {
+    margin: 2.6rem 0 0;
+    display: flex; gap: 1rem; align-items: flex-start;
+    background: linear-gradient(180deg, #fbeceb, #f8e3e1);
+    border: 1px solid #eebfbb;
+    border-left: 5px solid var(--nys-warn);
+    border-radius: var(--nys-radius);
+    padding: 1.05rem 1.25rem;
+    box-shadow: var(--nys-shadow-sm);
+  }
+  .avoid .tag {
+    font-family: "JetBrains Mono", monospace; font-size: .7rem; font-weight: 700;
+    letter-spacing: .14em; text-transform: uppercase;
+    color: #fff; background: var(--nys-warn);
+    padding: .28rem .6rem; border-radius: 6px; white-space: nowrap; margin-top: .1rem;
+  }
+  .avoid p { margin: 0; font-size: .98rem; }
+  .avoid strong { color: var(--nys-warn); }
+
+  /* ---------------- Section ---------------- */
+  .approach {
+    margin-top: clamp(3.2rem, 8vw, 5rem);
+    padding-top: clamp(2rem, 4vw, 3rem);
+    border-top: 1px solid var(--nys-line);
+  }
+  .approach__head {
+    display: flex; align-items: flex-start; gap: 1.1rem; flex-wrap: wrap;
+  }
+  .approach__num {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 1rem; font-weight: 700; color: #fff;
+    background: var(--nys-accent);
+    width: 2.5rem; height: 2.5rem; flex: none;
+    display: grid; place-items: center; border-radius: 10px;
+    box-shadow: var(--nys-shadow-sm);
+  }
+  .approach[data-loose="1"] .approach__num { background: var(--nys-amber); }
+  .approach__titles h2 {
+    font-family: "Fraunces", Georgia, serif;
+    font-weight: 600; font-size: clamp(1.7rem, 4vw, 2.3rem);
+    letter-spacing: -.015em; margin: 0; line-height: 1.05;
+  }
+  .approach__titles .mech {
+    font-family: "JetBrains Mono", monospace;
+    font-size: .82rem; color: var(--nys-accent-2); margin: .25rem 0 0;
+  }
+  .approach__meter { margin-left: auto; text-align: right; }
+  .approach__meter .label {
+    font-size: .66rem; letter-spacing: .14em; text-transform: uppercase;
+    color: var(--nys-ink-faint); font-weight: 600; display: block; margin-bottom: .3rem;
+  }
+  .meter-dots { display: inline-flex; gap: 4px; }
+  .meter-dots i {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--nys-line-2); display: inline-block;
+  }
+  .meter-dots i.on { background: var(--nys-accent); }
+  .meter-cap {
+    font-size: .72rem; color: var(--nys-ink-soft); display: block; margin-top: .35rem;
+  }
+
+  .goodfor {
+    display: inline-flex; align-items: center; gap: .5rem; flex-wrap: wrap;
+    font-size: .85rem; color: var(--nys-ink-soft);
+    background: var(--nys-surface-2); border: 1px solid var(--nys-line);
+    padding: .35rem .7rem; border-radius: 99px;
+    margin: 1.3rem 0 0;
+  }
+  .goodfor b {
+    font-family: "JetBrains Mono", monospace; font-size: .7rem;
+    letter-spacing: .08em; text-transform: uppercase; color: var(--nys-accent);
+  }
+
+  .lead { font-size: 1.04rem; color: var(--nys-ink); max-width: 70ch; margin: 1.1rem 0 0; }
+  .lead .em { background: #fbeecb; padding: 0 .25em; border-radius: 4px; }
+
+  /* demo + code grid */
+  .grid {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    gap: 1.4rem; margin-top: 1.7rem; align-items: start;
+  }
+  @media (max-width: 880px) { .grid { grid-template-columns: 1fr; } }
+
+  /* demo card */
+  .demo {
+    background: var(--nys-surface);
+    border: 1px solid var(--nys-line);
+    border-radius: var(--nys-radius);
+    box-shadow: var(--nys-shadow);
+    overflow: hidden;
+    position: sticky; top: 92px;
+  }
+  @media (max-width: 880px) { .demo { position: static; } }
+  .demo__bar {
+    display: flex; align-items: center; gap: .55rem;
+    padding: .6rem .9rem;
+    background: linear-gradient(180deg, var(--nys-surface-2), #efe9dc);
+    border-bottom: 1px solid var(--nys-line);
+  }
+  .demo__bar .live {
+    font-family: "JetBrains Mono", monospace; font-size: .66rem; font-weight: 700;
+    letter-spacing: .14em; text-transform: uppercase; color: var(--nys-good);
+    display: inline-flex; align-items: center; gap: .4rem;
+  }
+  .demo__bar .live::before {
+    content: ""; width: 8px; height: 8px; border-radius: 50%;
+    background: var(--nys-good); box-shadow: 0 0 0 3px rgba(31,111,67,.18);
+    animation: pulse 2.2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .35; } }
+  .demo__bar .demo__el {
+    font-family: "JetBrains Mono", monospace; font-size: .7rem; font-weight: 600;
+    color: var(--nys-accent); background: rgba(27,73,101,.08);
+    border: 1px solid rgba(27,73,101,.2); padding: .1rem .4rem; border-radius: 5px;
+  }
+  .demo__bar .hint { font-size: .72rem; color: var(--nys-ink-faint); margin-left: auto; }
+  .demo__body { padding: 1.4rem 1.3rem; }
+  .demo__row { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+  .demo__note {
+    font-size: .76rem; color: var(--nys-ink-faint);
+    margin: .35rem 0 0; font-style: italic;
+  }
+  /* rule → visible-effect walkthrough under a live demo */
+  .walk { list-style: none; margin: 1.1rem 0 0; padding: 0;
+    display: flex; flex-direction: column; gap: .55rem; }
+  .walk > .walk-h {
+    font-family: "JetBrains Mono", monospace; font-size: .66rem; font-weight: 700;
+    letter-spacing: .1em; text-transform: uppercase; color: var(--nys-ink-faint);
+  }
+  .walk li {
+    font-size: .82rem; line-height: 1.45; color: var(--nys-ink-soft);
+    padding-left: 1.5rem; position: relative;
+  }
+  .walk li code {
+    font-family: "JetBrains Mono", monospace; font-size: .9em; color: var(--nys-accent);
+    background: var(--nys-surface-2); border: 1px solid var(--nys-line);
+    padding: 0 .25em; border-radius: 4px;
+  }
+  .walk li::before {
+    content: "✓"; position: absolute; left: 0; top: -1px;
+    color: var(--nys-good); font-weight: 800;
+  }
+  .walk li.fail::before { content: "✗"; color: var(--nys-warn); }
+  .walk li.fail code { color: var(--nys-warn); }
+  .walk li.note::before { content: "!"; color: var(--nys-amber); font-weight: 800; }
+  .walk li.note code { color: var(--nys-amber); }
+  .walk li b { color: var(--nys-ink); font-weight: 600; }
+  .demo__sep { height: 1px; background: var(--nys-line); margin: 1.2rem 0; border: 0; }
+  .demo__caption {
+    font-family: "JetBrains Mono", monospace; font-size: .68rem;
+    text-transform: uppercase; letter-spacing: .1em;
+    color: var(--nys-ink-faint); margin: 0 0 .7rem; font-weight: 600;
+  }
+
+  /* code stack */
+  .codes { display: flex; flex-direction: column; gap: 1rem; }
+  figure.code { margin: 0; border-radius: var(--nys-radius); overflow: hidden;
+    box-shadow: var(--nys-shadow); border: 1px solid var(--code-edge); }
+  figure.code figcaption {
+    display: flex; align-items: center; gap: .6rem;
+    background: var(--code-bg-2);
+    border-bottom: 1px solid var(--code-edge);
+    padding: .5rem .85rem;
+    font-family: "JetBrains Mono", monospace; font-size: .72rem;
+    color: #9fb0c6;
+  }
+  figure.code figcaption .lang {
+    font-weight: 700; color: #e9eef5;
+    background: rgba(255,255,255,.06); border: 1px solid var(--code-edge);
+    padding: .05rem .45rem; border-radius: 5px; font-size: .66rem;
+    text-transform: uppercase; letter-spacing: .06em;
+  }
+  figure.code figcaption .who { margin-left: auto; color: #7d8da3; }
+  figure.code figcaption .who.author { color: #7fb0d9; }
+  figure.code figcaption .who.consumer { color: #e0a96a; }
+  pre {
+    margin: 0; background: var(--code-bg); color: var(--code-text);
+    padding: .95rem 1.05rem; overflow-x: auto;
+    font-family: "JetBrains Mono", monospace; font-size: .79rem; line-height: 1.7;
+    tab-size: 2;
+  }
+  pre::-webkit-scrollbar { height: 9px; }
+  pre::-webkit-scrollbar-thumb { background: #33445c; border-radius: 99px; }
+
+  /* syntax tokens */
+  .tok-com  { color: #6f7f95; font-style: italic; }
+  .tok-com.bad  { color: #e58a86; font-style: italic; }
+  .tok-com.good { color: #84c7a0; font-style: italic; }
+  .tok-str  { color: #e2b277; }
+  .tok-kw   { color: #7aa2f7; }
+  .tok-num  { color: #d39bd6; }
+  .tok-tag  { color: #7aa2f7; }
+  .tok-prop { color: #84c5b4; }
+  .tok-var  { color: #79d3c0; }
+  .tok-hex  { color: #e2b277; }
+  .tok-punc { color: #66788f; }
+  .tok-interp { color: #c3a7ec; }
+  .tok-pseudo { color: #caa6ff; font-weight: 500; }
+  .tok-attr-special {
+    color: #ffb487; font-weight: 600;
+    background: rgba(255,150,90,.13); border-radius: 3px; padding: 0 2px;
+  }
+
+  /* limit note */
+  .limit {
+    margin: 1.6rem 0 0; max-width: 72ch;
+    display: flex; gap: .85rem; align-items: flex-start;
+    background: var(--nys-surface);
+    border: 1px solid var(--nys-line); border-left: 4px solid var(--nys-accent-2);
+    border-radius: var(--nys-radius-sm);
+    padding: .9rem 1.1rem; font-size: .94rem;
+  }
+  .limit[data-kind="warn"] { border-left-color: var(--nys-amber); }
+  .limit .k {
+    font-family: "JetBrains Mono", monospace; font-size: .66rem; font-weight: 700;
+    letter-spacing: .1em; text-transform: uppercase;
+    color: var(--nys-accent-2); white-space: nowrap; margin-top: .15rem;
+  }
+  .limit[data-kind="warn"] .k { color: var(--nys-amber); }
+  .limit p { margin: 0; }
+
+  /* inline pill used in callouts */
+  .contrast {
+    display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; margin-top: 1.4rem;
+  }
+  @media (max-width: 560px) { .contrast { grid-template-columns: 1fr; } }
+  .contrast div {
+    border-radius: var(--nys-radius-sm); padding: .8rem .9rem; font-size: .86rem;
+    border: 1px solid;
+  }
+  .contrast .ok { background: #ecf5ef; border-color: #bfdcca; color: #1f5132; }
+  .contrast .no { background: #fbeceb; border-color: #e6c3c0; color: #7d2420; }
+  .contrast b { font-family: "JetBrains Mono", monospace; font-size: .8rem; }
+
+  code.inline {
+    font-family: "JetBrains Mono", monospace; font-size: .85em;
+    background: var(--nys-surface-2); border: 1px solid var(--nys-line);
+    padding: .05em .35em; border-radius: 5px; color: var(--nys-accent);
+  }
+
+  /* boundary diagram (exportparts) */
+  .boundary {
+    border: 2px dashed #9bb6c9; border-radius: 12px;
+    padding: 1rem; position: relative; margin-top: .4rem;
+    background: rgba(43,110,143,.04);
+  }
+  .boundary > .bl {
+    position: absolute; top: -.7rem; left: .8rem;
+    background: var(--nys-surface); padding: 0 .5rem;
+    font-family: "JetBrains Mono", monospace; font-size: .66rem; font-weight: 700;
+    color: var(--nys-accent-2); letter-spacing: .04em;
+  }
+  .boundary .inner {
+    border: 2px dashed #d8a972; border-radius: 10px;
+    padding: 1rem .9rem .9rem; margin-top: .3rem; position: relative;
+    background: rgba(180,83,9,.05);
+  }
+  .boundary .inner > .bl { color: var(--nys-amber); }
+
+  footer.pagefoot {
+    border-top: 1px solid var(--nys-line); margin-top: 5rem; padding-top: 2rem;
+    color: var(--nys-ink-soft); font-size: .9rem;
+  }
+  footer.pagefoot code.inline { font-size: .8em; }
+</style>
+</head>
+<body>
+
+<!-- ============ TOP BAR ============ -->
+<header class="topbar">
+  <div class="topbar__inner">
+    <span class="brand"><span class="dot"></span> Who can style what?</span>
+    <nav class="topnav" aria-label="Approaches">
+      <a href="#locked"><span class="n">01</span> Locked</a>
+      <a href="#parts"><span class="n">02</span> ::part()</a>
+      <a href="#exportparts"><span class="n">03</span> exportparts</a>
+      <a href="#slotted"><span class="n">04</span> Slotted</a>
+      <a href="#lightdom"><span class="n">05</span> Light DOM</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <!-- ============ HERO ============ -->
+  <section class="hero">
+    <p class="eyebrow">Shadow DOM · CSS styling strategies · Lit + custom properties</p>
+    <h1>Five ways to let the outside <em>style</em> the inside.</h1>
+    <p class="sub">
+      Every web component draws a line. On one side is structure the <strong>author</strong>
+      controls; on the other are surfaces the <strong>consumer</strong> is allowed to touch.
+      These five strategies move that line — from total encapsulation, where only named
+      variables may change, to no boundary at all, where ordinary CSS reaches everything.
+      The question is never <em>“how do I style this”</em> but <strong>who is allowed to style what.</strong>
+    </p>
+
+    <div class="spectrum">
+      <div class="spectrum__ends">
+        <span>← Strictest&nbsp;·&nbsp;total encapsulation</span>
+        <span>no boundary&nbsp;·&nbsp;loosest →</span>
+      </div>
+      <div class="spectrum__track"></div>
+      <div class="spectrum__labels">
+        <a href="#locked"><span class="s-name">Locked</span><span class="s-mech">--nys-* vars</span></a>
+        <a href="#parts"><span class="s-name">Themeable</span><span class="s-mech">::part()</span></a>
+        <a href="#exportparts"><span class="s-name">+ Nested</span><span class="s-mech">exportparts</span></a>
+        <a href="#slotted"><span class="s-name">Slotted</span><span class="s-mech">&lt;slot&gt; + light DOM</span></a>
+        <a href="#lightdom"><span class="s-name">Light DOM</span><span class="s-mech">createRenderRoot</span></a>
+      </div>
+    </div>
+
+    <div class="avoid">
+      <span class="tag">Avoid</span>
+      <p>
+        <strong>Never reparent slotted content into the shadow root.</strong>
+        The moment you move projected nodes behind the boundary (e.g. cloning slot
+        children into your own template), the consumer loses the ability to style their
+        own content with normal CSS — you have silently demoted them from author of their
+        markup to a guest behind your wall.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============ 01 LOCKED ============ -->
+  <section class="approach" id="locked" data-loose="0">
+    <div class="approach__head">
+      <div class="approach__num">01</div>
+      <div class="approach__titles">
+        <h2>Locked</h2>
+        <p class="mech">Public CSS custom properties only · the private/public pattern</p>
+      </div>
+      <div class="approach__meter">
+        <span class="label">Encapsulation</span>
+        <span class="meter-dots"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></span>
+        <span class="meter-cap">Total — only declared vars change</span>
+      </div>
+    </div>
+
+    <p class="goodfor"><b>Good for:</b> button, badge, checkbox, radio, tag, spinner</p>
+
+    <p class="lead">
+      A Locked component seals its structure and exposes a short, documented list of CSS
+      custom properties. Internally it reads <em>private</em> <code class="inline">--_nys-*</code>
+      variables that fall back through a <em>public</em> <code class="inline">--nys-*</code> hook
+      to a design token. Consumers can retheme it through those names, but they can never reach
+      a node you didn’t hand them a variable for — anything not published simply cannot change.
+    </p>
+
+    <div class="grid">
+      <div class="demo">
+        <div class="demo__bar"><span class="live">Live demo</span><code class="demo__el">&lt;nys-lock-button&gt;</code><span class="hint">click them — they work</span></div>
+        <div class="demo__body">
+          <p class="demo__caption">Defaults</p>
+          <div class="demo__row">
+            <nys-lock-button label="Save changes"></nys-lock-button>
+          </div>
+          <hr class="demo__sep" />
+          <p class="demo__caption">Restyled — purely by setting --nys-* from outside</p>
+          <div class="demo__row">
+            <nys-lock-button label="Delete" class="danger"></nys-lock-button>
+          </div>
+          <ul class="walk">
+            <li class="walk-h" style="padding-left:0">What the consumer stylesheet is doing here</li>
+            <li>The top button sets <b>no</b> custom properties, so every value falls through the chain
+              to its token / hard default — deep blue, square-ish 6px corners.</li>
+            <li>The <code>.danger</code> class sets <code>--nys-lockbtn-bg</code>,
+              <code>--nys-lockbtn-radius</code>, color and padding → red, pill-shaped, roomier.
+              <b>Same sealed element</b>, only the published values differ.</li>
+            <li class="fail">There is no way to change the font-weight, add an icon, or restyle the inner
+              <code>&lt;button&gt;</code> — the author published no variable for those, so they stay sealed.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="codes">
+        <figure class="code">
+          <figcaption><span class="lang">css</span> static styles<span class="who author">author</span></figcaption>
+          <pre data-src="s1-css" data-lang="css"></pre>
+        </figure>
+        <figure class="code">
+          <figcaption><span class="lang">html</span> render() · sealed internals<span class="who author">author</span></figcaption>
+          <pre data-src="s1-html" data-lang="html"></pre>
+        </figure>
+        <figure class="code">
+          <figcaption><span class="lang">html</span> consumer markup · how you use it<span class="who consumer">consumer</span></figcaption>
+          <pre data-src="s1-markup" data-lang="html"></pre>
+        </figure>
+        <figure class="code">
+          <figcaption><span class="lang">css</span> consumer stylesheet<span class="who consumer">consumer</span></figcaption>
+          <pre data-src="s1-consumer" data-lang="css"></pre>
+        </figure>
+      </div>
+    </div>
+
+    <div class="limit">
+      <span class="k">Limit</span>
+      <p>The consumer can change only the values you declared. New layout, new elements, or
+        restyling an internal node that has no variable is impossible — which is exactly the
+        guarantee you want for atomic controls that must stay on-brand everywhere.</p>
+    </div>
+  </section>
+
+  <!-- ============ 02 ::part() ============ -->
+  <section class="approach" id="parts" data-loose="0">
+    <div class="approach__head">
+      <div class="approach__num">02</div>
+      <div class="approach__titles">
+        <h2>Themeable</h2>
+        <p class="mech">::part() — curated internal elements, exposed by name</p>
+      </div>
+      <div class="approach__meter">
+        <span class="label">Encapsulation</span>
+        <span class="meter-dots"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span>
+        <span class="meter-cap">High — only parted nodes are reachable</span>
+      </div>
+    </div>
+
+    <p class="goodfor"><b>Good for:</b> tabs, accordion, select, dialog, toast, stepper</p>
+
+    <p class="lead">
+      The author tags internal elements with a <code class="inline">part</code> attribute to publish
+      them by name. This tab strip exposes four parts: <code class="inline">tablist</code>,
+      <code class="inline">tab</code>, the state-variant <code class="inline">tab--selected</code>,
+      and <code class="inline">badge</code> — the small count bubble on each tab. The consumer then
+      restyles any of them from their own stylesheet with <code class="inline">nys-tabs::part(name)</code>,
+      with no knowledge of the shadow DOM around them. A part is a deliberate, named seam: the author
+      decides exactly which nodes are reachable — exposing <code class="inline">badge</code> means
+      “you may theme the count bubble,” and nothing else inside the tab comes with it. Because
+      <span class="em">::part() reaches the parted node and stops</span>, anything the author <em>didn’t</em>
+      part stays sealed.
+    </p>
+
+    <div class="grid">
+      <div class="demo">
+        <div class="demo__bar"><span class="live">Live demo</span><code class="demo__el">&lt;nys-tabs&gt;</code><span class="hint">click a tab</span></div>
+        <div class="demo__body">
+          <nys-tabs></nys-tabs>
+          <ul class="walk">
+            <li class="walk-h" style="padding-left:0">What the consumer stylesheet is doing here</li>
+            <li><code>::part(tab)</code> uppercases every tab label and tightens the letter-spacing.</li>
+            <li><code>::part(tab--selected)</code> paints <b>only the active tab</b> red with an underline —
+              that token is present on just the selected tab, so clicking another tab moves it.</li>
+            <li><code>::part(badge)</code> fills the count bubbles red. This works <b>only because the
+              author gave the badge its own part</b> — that’s the whole reason the part exists.</li>
+            <li class="fail"><code>::part(tab) span</code> tries to recolor the label by reaching the
+              <code>&lt;span&gt;</code> inside the tab — and silently does <b>nothing</b>. You can see it:
+              the labels have no red outline. <code>::part()</code> can’t select a descendant of a part.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="codes">
+        <figure class="code">
+          <figcaption><span class="lang">css</span> static styles<span class="who author">author</span></figcaption>
+          <pre data-src="s2-css" data-lang="css"></pre>
+        </figure>
+        <figure class="code">
+          <figcaption><span class="lang">html</span> render()<span class="who author">author</span></figcaption>
+          <pre data-src="s2-html" data-lang="html"></pre>
+        </figure>
+        <figure class="code">
+          <figcaption><span class="lang">css</span> consumer stylesheet<span class="who consumer">consumer</span></figcaption>
+          <pre data-src="s2-consumer" data-lang="css"></pre>
+        </figure>
+      </div>
+    </div>
+
+    <div class="limit" data-kind="warn">
+      <span class="k">The limit</span>
+      <p>
+        <code class="inline">nys-tabs::part(tab) span</code> matches <strong>nothing</strong>.
+        A pseudo-element can’t have shadow descendants selected through it: <code class="inline">::part()</code>
+        stops <em>at</em> the parted node and refuses to descend into the shadow tree. The fix is not a
+        fancier selector — it’s to give the descendant its <em>own</em> part
+        (<code class="inline">part="badge"</code>) so it becomes directly addressable.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============ 03 exportparts ============ -->
+  <section class="approach" id="exportparts" data-loose="0">
+    <div class="approach__head">
+      <div class="approach__num">03</div>
+      <div class="approach__titles">
+        <h2>Themeable + nested</h2>
+        <p class="mech">exportparts — forward a child’s part through the parent boundary</p>
+      </div>
+      <div class="approach__meter">
+        <span class="label">Encapsulation</span>
+        <span class="meter-dots"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span>
+        <span class="meter-cap">High — but reaches two boundaries deep</span>
+      </div>
+    </div>
+
+    <p class="goodfor"><b>Good for:</b> alert-with-action, card-with-button, composite/compound components</p>
+
+    <p class="lead">
+      <code class="inline">::part()</code> only crosses a <em>single</em> shadow boundary. When a
+      component renders <em>another</em> component inside its own shadow root, the inner part is
+      invisible from the page. <code class="inline">exportparts</code> re-publishes a child’s part
+      through the parent’s boundary — optionally renaming it — so the page can finally reach
+      two levels deep.
+    </p>
+
+    <div class="grid">
+      <div class="demo">
+        <div class="demo__bar"><span class="live">Live demo</span><code class="demo__el">&lt;nys-alert&gt;</code><span class="hint">two shadow roots</span></div>
+        <div class="demo__body">
+          <nys-alert></nys-alert>
+          <ul class="walk">
+            <li class="walk-h" style="padding-left:0">What the consumer stylesheet is doing here</li>
+            <li><code>nys-alert::part(box)</code> repaints the alert’s tinted box amber — that part lives
+              in the alert’s own shadow root, <b>one boundary deep</b>.</li>
+            <li><code>nys-alert::part(forwarded-label)</code> reds and underlines the “Save now” text.
+              That label lives inside the <b>child</b> button — <b>two boundaries deep</b> — and is only
+              reachable because the alert re-published it with <code>exportparts</code>.</li>
+            <li class="fail"><code>nys-alert::part(label)</code> does nothing — the child’s raw
+              <code>label</code> name doesn’t cross the parent’s boundary; only the forwarded name works.</li>
+          </ul>
+          <hr class="demo__sep" />
+          <p class="demo__caption">The two boundaries, made explicit</p>
+          <div class="boundary">
+            <span class="bl">nys-alert · shadow root</span>
+            <span style="font-size:.8rem;color:var(--nys-ink-soft)">part="box", part="text" live here →
+              reachable as <code class="inline">::part(box)</code></span>
+            <div class="inner">
+              <span class="bl">nys-mini-button · shadow root</span>
+              <span style="font-size:.8rem;color:var(--nys-ink-soft)">part="label" lives here. Invisible to the page
+                <em>unless</em> the parent forwards it. After exportparts →
+                <code class="inline">::part(forwarded-label)</code>.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="codes">
+        <figure class="code">
+          <figcaption><span class="lang">css</span> child · nys-mini-button<span class="who author">author</span></figcaption>
+          <pre data-src="s3-child-css" data-lang="css"></pre>
+        </figure>
+        <figure class="code">
+          <figcaption><span class="lang">html</span> child render()<span class="who author">author</span></figcaption>
+          <pre data-src="s3-child-html" data-lang="html"></pre>
+        </figure>
+        <figure class="code">
+          <figcaption><span class="lang">html</span> parent · nys-alert render()<span class="who author">author</span></figcaption>
+          <pre data-src="s3-parent-html" data-lang="html"></pre>
+        </figure>
+        <figure class="code">
+          <figcaption><span class="lang">css</span> consumer stylesheet<span class="who consumer">consumer</span></figcaption>
+          <pre data-src="s3-consumer" data-lang="css"></pre>
+        </figure>
+      </div>
+    </div>
+
+    <div class="limit">
+      <span class="k">Limit</span>
+      <p>Forwarding is explicit and one hop at a time. <code class="inline">nys-alert::part(label)</code>
+        does nothing (the child’s raw name doesn’t cross the parent’s boundary); only the re-published
+        <code class="inline">forwarded-label</code> is reachable. Three-deep nesting means the middle
+        component must forward again.</p>
+    </div>
+  </section>
+
+  <!-- ============ 04 SLOTTED ============ -->
+  <section class="approach" id="slotted" data-loose="1">
+    <div class="approach__head">
+      <div class="approach__num">04</div>
+      <div class="approach__titles">
+        <h2>Slotted</h2>
+        <p class="mech">&lt;slot&gt; — a thin frame around the consumer’s own light DOM</p>
+      </div>
+      <div class="approach__meter">
+        <span class="label">Encapsulation</span>
+        <span class="meter-dots"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span>
+        <span class="meter-cap">Frame sealed · content fully open</span>
+      </div>
+    </div>
+
+    <p class="goodfor"><b>Good for:</b> card, panel, modal body, list item, anything wrapping rich content</p>
+
+    <p class="lead">
+      A slotted frame keeps the consumer’s content in the <strong>light DOM</strong> and only
+      projects it through named <code class="inline">&lt;slot&gt;</code>s. Because that content never
+      crosses the boundary, the consumer styles it with <span class="em">completely normal CSS at any
+      depth</span> — including a <code class="inline">span</code> nested inside a <code class="inline">p</code>
+      inside the slot. The author can set baseline styles with <code class="inline">::slotted()</code>,
+      but only on the <em>top-level</em> projected node.
+    </p>
+
+    <div class="grid">
+      <div class="demo">
+        <div class="demo__bar"><span class="live">Live demo</span><code class="demo__el">&lt;nys-card&gt;</code><span class="hint">consumer content, projected</span></div>
+        <div class="demo__body">
+          <nys-card class="demo-card">
+            <div slot="media" class="card-media">Saratoga Springs</div>
+            <div slot="body" class="body-content">
+              <h3>A weekend upstate</h3>
+              <p>Mineral springs and a <span class="pill">nested span</span> buried deep inside a paragraph.</p>
+            </div>
+            <span slot="footer">Updated 2 minutes ago</span>
+          </nys-card>
+          <ul class="walk">
+            <li class="walk-h" style="padding-left:0">What the consumer stylesheet is doing here</li>
+            <li><code>.card-media</code> (plain page CSS) paints the blue banner — the
+              <b>top-level</b> projected node.</li>
+            <li><code>.body-content h3</code> swaps the heading to a serif — a child of your slotted wrapper.</li>
+            <li><code>.body-content p .pill</code> styles the green pill — a <b>descendant of a descendant</b>;
+              normal CSS ignores depth because the content never left your light DOM.</li>
+            <li class="fail">The author’s <code>::slotted([slot="body"] *)</code> never matches that pill —
+              <code>::slotted()</code> only sees the top-level projected node, not what’s nested inside it.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="codes">
+        <figure class="code">
+          <figcaption><span class="lang">css</span> static styles · author baseline<span class="who author">author</span></figcaption>
+          <pre data-src="s4-css" data-lang="css"></pre>
+        </figure>
+        <figure class="code">
+          <figcaption><span class="lang">html</span> render() · the frame<span class="who author">author</span></figcaption>
+          <pre data-src="s4-html" data-lang="html"></pre>
+        </figure>
+        <figure class="code">
+          <figcaption><span class="lang">html</span> consumer markup · light DOM<span class="who consumer">consumer</span></figcaption>
+          <pre data-src="s4-light" data-lang="html"></pre>
+        </figure>
+        <figure class="code">
+          <figcaption><span class="lang">css</span> consumer stylesheet · normal CSS<span class="who consumer">consumer</span></figcaption>
+          <pre data-src="s4-consumer" data-lang="css"></pre>
+        </figure>
+      </div>
+    </div>
+
+    <div class="contrast">
+      <div class="ok">
+        <b>(a) Normal CSS → ANY depth ✓</b><br />
+        The consumer owns the markup. <code class="inline">.body-content p .pill</code> reaches a
+        descendant of a descendant — no boundary is in the way.
+      </div>
+      <div class="no">
+        <b>(b) ::slotted() → TOP LEVEL only ✗</b><br />
+        The author’s <code class="inline">::slotted([slot="body"] *)</code> never matches — once you
+        ask about a descendant of a projected node, <code class="inline">::slotted()</code> is out of reach.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 05 LIGHT DOM ============ -->
+  <section class="approach" id="lightdom" data-loose="1">
+    <div class="approach__head">
+      <div class="approach__num">05</div>
+      <div class="approach__titles">
+        <h2>Light DOM</h2>
+        <p class="mech">createRenderRoot() returns this — no shadow root at all</p>
+      </div>
+      <div class="approach__meter">
+        <span class="label">Encapsulation</span>
+        <span class="meter-dots"><i></i><i></i><i></i><i></i><i></i></span>
+        <span class="meter-cap">None — everything is reachable</span>
+      </div>
+    </div>
+
+    <p class="goodfor"><b>Good for:</b> data tables, generated lists, grids — structure parts can’t enumerate</p>
+
+    <p class="lead">
+      Overriding <code class="inline">createRenderRoot()</code> to return <code class="inline">this</code>
+      renders the component into the <strong>light DOM</strong> — no shadow root is created. That means
+      <code class="inline">static styles</code> no longer applies, so every style comes from the page, and
+      <span class="em">ordinary selectors reach the elements the component generates.</span> You trade away
+      encapsulation for total reach.
+    </p>
+
+    <div class="grid">
+      <div class="demo">
+        <div class="demo__bar"><span class="live">Live demo</span><code class="demo__el">&lt;nys-data-table&gt;</code><span class="hint">rows built from a data array</span></div>
+        <div class="demo__body">
+          <nys-data-table></nys-data-table>
+          <ul class="walk">
+            <li class="walk-h" style="padding-left:0">What the consumer stylesheet is doing here</li>
+            <li><code>.nys-dt thead th</code> gives the header its dark bar — an ordinary class selector
+              reaching the generated <code>&lt;th&gt;</code> cells, <b>no <code>::part()</code> needed</b>.</li>
+            <li><code>.nys-dt tbody tr:nth-child(even)</code> stripes the rows the component built from
+              its data array — the page selects nodes the component generated.</li>
+            <li><code>.nys-dt tbody tr:hover</code> highlights a row on hover — try it.</li>
+            <li class="note">Nothing here is scoped: a stray global <code>table td { … }</code> elsewhere on
+              the page would hit these cells too. That total openness is the whole point — and the whole risk.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="codes">
+        <figure class="code">
+          <figcaption><span class="lang">js</span> the component<span class="who author">author</span></figcaption>
+          <pre data-src="s5-js" data-lang="js"></pre>
+        </figure>
+        <figure class="code">
+          <figcaption><span class="lang">html</span> render() · generated structure<span class="who author">author</span></figcaption>
+          <pre data-src="s5-html" data-lang="html"></pre>
+        </figure>
+        <figure class="code">
+          <figcaption><span class="lang">css</span> consumer stylesheet · normal selectors<span class="who consumer">consumer</span></figcaption>
+          <pre data-src="s5-consumer" data-lang="css"></pre>
+        </figure>
+      </div>
+    </div>
+
+    <div class="limit" data-kind="warn">
+      <span class="k">Limit / when</span>
+      <p>There’s no boundary, so nothing is scoped or protected — global CSS can hit these elements by
+        accident, and you lose Shadow DOM’s style isolation. That’s an acceptable trade precisely when the
+        component emits <em>unpredictable</em> structure (table cells, list items, grid tracks) that a fixed
+        set of parts could never enumerate.</p>
+    </div>
+  </section>
+
+  <!-- ============ FOOTER ============ -->
+  <footer class="pagefoot">
+    <p><strong>Choosing, in one line:</strong> seal it with <code class="inline">--nys-*</code> variables
+      when the design is fixed; open named seams with <code class="inline">::part()</code> when consumers
+      need to retheme pieces; <code class="inline">exportparts</code> when those pieces are nested
+      components; <code class="inline">&lt;slot&gt;</code> when the consumer brings their own content; and
+      drop to <strong>Light DOM</strong> only when the component generates structure no part list could
+      anticipate.</p>
+    <p style="color:var(--nys-ink-faint);font-size:.82rem;margin-top:1.2rem">
+      Built with Lit 3 (ESM via CDN). Every code block above is the real source running the demo beside it —
+      the consumer stylesheets are injected live, so the “failing” selectors genuinely fail on this page.
+      No build step, no inspector required.
+    </p>
+  </footer>
+</main>
+
+<!-- ===================================================================== -->
+<!-- SOURCE OF TRUTH for the on-page code blocks (also injected live where  -->
+<!-- marked data-live). type="text/plain" so the browser never parses it.   -->
+<!-- ===================================================================== -->
+
+<!-- ---- 01 Locked ---- -->
+<script type="text/plain" id="src-s1-css">
+:host {
+  /* private --_nys-* var  ←  public --nys-* hook  ←  design token  ←  hard fallback.
+     Consumers may only reach the PUBLIC names; the --_nys-* names are internal. */
+  --_nys-lockbtn-bg:      var(--nys-lockbtn-bg, var(--nys-color-theme, #1b4965));
+  --_nys-lockbtn-color:   var(--nys-lockbtn-color, #ffffff);
+  --_nys-lockbtn-radius:  var(--nys-lockbtn-radius, 6px);
+  --_nys-lockbtn-padding: var(--nys-lockbtn-padding, .6rem 1.2rem);
+  display: inline-block;
+}
+button {
+  background: var(--_nys-lockbtn-bg);      /* reads the private var, never the public one directly */
+  color: var(--_nys-lockbtn-color);
+  border-radius: var(--_nys-lockbtn-radius);
+  padding: var(--_nys-lockbtn-padding);
+  border: none; font: inherit; font-weight: 600; cursor: pointer;
+}
+button:hover { filter: brightness(1.07); }
+</script>
+
+<script type="text/plain" id="src-s1-html">
+<!-- Sealed structure. There is no part, no slot for internals —
+     the ONLY way in is the published custom properties above. -->
+<button>${label}</button>
+</script>
+
+<script type="text/plain" id="src-s1-markup">
+<!-- THE PUBLIC ELEMENT the consumer writes is <nys-lock-button>.
+     The <button> in render() above is its sealed internal structure —
+     you never write that, and you can't reach it. -->
+<nys-lock-button label="Save changes"></nys-lock-button>
+
+<!-- Same element, restyled only through the .danger class below. -->
+<nys-lock-button label="Delete" class="danger"></nys-lock-button>
+</script>
+
+<script type="text/plain" id="src-s1-consumer" data-live>
+/* Retheme a Locked button using ONLY its public custom properties.
+   You cannot touch its internals — only these declared hooks exist. */
+nys-lock-button.danger {
+  --nys-lockbtn-bg:      #9b2226;
+  --nys-lockbtn-color:   #fff5f5;
+  --nys-lockbtn-radius:  999px;
+  --nys-lockbtn-padding: .6rem 1.4rem;
+}
+</script>
+
+<!-- ---- 02 ::part() ---- -->
+<script type="text/plain" id="src-s2-css">
+:host { display: block; font: inherit; }
+[part~="tablist"] { display: flex; gap: .25rem; border-bottom: 2px solid #d9dde3; }
+[part~="tab"] {
+  display: flex; align-items: center; gap: .45rem;
+  padding: .5rem .9rem; border: none; background: none;
+  font: inherit; color: #5b6472; cursor: pointer;
+}
+/* state-variant part: only the selected tab carries this token */
+[part~="tab--selected"] { color: #1b4965; font-weight: 600; box-shadow: inset 0 -2px 0 #1b4965; }
+[part~="badge"] {
+  font-size: .68rem; background: #e4e7ec; color: #5b6472;
+  border-radius: 999px; padding: .05rem .42rem; min-width: 1.3em; text-align: center;
+}
+[part~="panel"] { padding: 1rem .25rem; color: #3a414c; }
+</script>
+
+<script type="text/plain" id="src-s2-html">
+<div part="tablist" role="tablist">
+  ${tabs.map((t, i) => html`
+    <button
+      part="tab ${i === selected ? 'tab--selected' : ''}"
+      @click=${() => (selected = i)}>
+
+      <!-- descendant of part="tab": NOT reachable via ::part(tab) span -->
+      <span>${t.label}</span>
+
+      <!-- parted DIRECTLY → reachable from outside as ::part(badge) -->
+      <span part="badge">${t.count}</span>
+    </button>
+  `)}
+</div>
+<div part="panel">${tabs[selected].label} — panel content lives here.</div>
+</script>
+
+<script type="text/plain" id="src-s2-consumer" data-live>
+/* ::part() styles elements the author tagged with part="…". */
+nys-tabs::part(tab) {
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  font-size: .76rem;
+}
+/* a state-variant part — only the selected tab matches */
+nys-tabs::part(tab--selected) {
+  color: #9b2226;
+  box-shadow: inset 0 -2px 0 #9b2226;
+}
+
+/* ❌ DOES NOTHING. You cannot select a descendant *of* a part.
+   The <span> label lives behind the shadow boundary; ::part() stops
+   AT the parted node and will not descend into the shadow tree. */
+nys-tabs::part(tab) span { outline: 2px solid red; }
+
+/* ✅ THE FIX: the author gave the badge its own part, so target it directly. */
+nys-tabs::part(badge) { background: #9b2226; color: #fff; }
+</script>
+
+<!-- ---- 03 exportparts ---- -->
+<script type="text/plain" id="src-s3-child-css">
+:host { display: inline-block; }
+button {
+  font: inherit; cursor: pointer;
+  border: 1px solid #1b4965; color: #1b4965; background: #fff;
+  padding: .3rem .75rem; border-radius: 6px;
+}
+[part~="label"] { font-weight: 600; }   /* the child publishes THIS part */
+</script>
+
+<script type="text/plain" id="src-s3-child-html">
+<button>
+  <!-- this part is what the child offers to the outside world -->
+  <span part="label">${label}</span>
+</button>
+</script>
+
+<script type="text/plain" id="src-s3-parent-html">
+<div part="box">
+  <span part="text">You have unsaved changes.</span>
+
+  <!-- exportparts re-publishes the child's "label" part THROUGH this
+       (the parent's) boundary, under the new name "forwarded-label". -->
+  <nys-mini-button
+    label="Save now"
+    exportparts="label: forwarded-label">
+  </nys-mini-button>
+</div>
+</script>
+
+<script type="text/plain" id="src-s3-consumer" data-live>
+/* One boundary deep: the parent's OWN part. */
+nys-alert::part(box) {
+  background: #fff7ed;
+  border-color: #fdba74;
+}
+
+/* ❌ The child's raw "label" name does NOT cross the parent boundary.
+   ::part() only reaches one shadow root deep. This matches nothing. */
+nys-alert::part(label) { color: red; }
+
+/* ✅ exportparts re-published it as "forwarded-label", so now the page
+   can reach the child's label — two boundaries deep, through the parent. */
+nys-alert::part(forwarded-label) {
+  color: #9b2226;
+  text-decoration: underline;
+}
+</script>
+
+<!-- ---- 04 Slotted ---- -->
+<script type="text/plain" id="src-s4-css">
+:host {
+  display: block; background: #fff;
+  border: 1px solid #e2e6ec; border-radius: 12px; overflow: hidden;
+}
+/* ::slotted() styles the TOP-LEVEL projected node only. */
+::slotted([slot="media"]) { display: block; width: 100%; }
+::slotted([slot="body"])  { margin: 0; }
+
+/* ❌ NEVER matches: a descendant of a projected node is out of
+   ::slotted()'s reach. It can only see the slot's direct children. */
+::slotted([slot="body"] *) { color: red; }
+
+[part~="body"]   { padding: 1rem 1.15rem; }
+[part~="footer"] { padding: .7rem 1.15rem; border-top: 1px solid #eef0f4;
+                   font-size: .82rem; color: #6b7280; }
+</script>
+
+<script type="text/plain" id="src-s4-html">
+<!-- A thin frame. The slots project the consumer's light-DOM content;
+     they never pull it behind the boundary. -->
+<slot name="media"></slot>
+<div part="body">
+  <slot name="body"></slot>
+</div>
+<div part="footer">
+  <slot name="footer"></slot>
+</div>
+</script>
+
+<script type="text/plain" id="src-s4-light">
+<!-- The consumer authors THIS in the page. It stays in their light DOM. -->
+<nys-card class="demo-card">
+  <div slot="media" class="card-media">Saratoga Springs</div>
+
+  <div slot="body" class="body-content">
+    <h3>A weekend upstate</h3>
+    <p>Mineral springs and a <span class="pill">nested span</span> buried deep inside.</p>
+  </div>
+
+  <span slot="footer">Updated 2 minutes ago</span>
+</nys-card>
+</script>
+
+<script type="text/plain" id="src-s4-consumer" data-live>
+/* (a) NORMAL CSS, from the page stylesheet. The slotted content is still
+   in the consumer's light DOM, so these selectors reach ANY depth —
+   no ::slotted(), no ::part(), no boundary in the way. */
+.demo-card .card-media {
+  background: linear-gradient(120deg, #1b4965, #2b6e8f);
+  color: #fff; font-weight: 600; letter-spacing: .01em;
+  padding: 1.4rem 1.2rem; font-size: 1.05rem;
+}
+.demo-card .body-content h3 {
+  font-family: "Fraunces", Georgia, serif; font-weight: 600;
+  margin: 0 0 .35rem; font-size: 1.25rem;
+}
+/* a descendant of a descendant — still perfectly reachable */
+.demo-card .body-content p .pill {
+  background: #e2f1e8; color: #1f5132;
+  padding: .04rem .45rem; border-radius: 999px; font-size: .82em; font-weight: 600;
+}
+</script>
+
+<!-- ---- 05 Light DOM ---- -->
+<script type="text/plain" id="src-s5-js">
+class NysDataTable extends LitElement {
+  static properties = { rows: { attribute: false } };
+
+  constructor() {
+    super();
+    this.rows = [
+      { city: "Albany",   region: "Capital District", pop: "99k"  },
+      { city: "Buffalo",  region: "Western NY",       pop: "276k" },
+      { city: "Kingston", region: "Hudson Valley",    pop: "24k"  },
+    ];
+  }
+
+  // Render into LIGHT DOM: returning `this` means no shadow root is created,
+  // so `static styles` is IGNORED — every style now comes from the page.
+  createRenderRoot() {
+    return this;
+  }
+}
+</script>
+
+<script type="text/plain" id="src-s5-html">
+<!-- The component generates this structure from the data array.
+     There is no shadow boundary, so the page can select every cell. -->
+<table class="nys-dt">
+  <thead>
+    <tr><th>City</th><th>Region</th><th>Population</th></tr>
+  </thead>
+  <tbody>
+    ${rows.map((r) => html`
+      <tr>
+        <td>${r.city}</td>
+        <td>${r.region}</td>
+        <td>${r.pop}</td>
+      </tr>
+    `)}
+  </tbody>
+</table>
+</script>
+
+<script type="text/plain" id="src-s5-consumer" data-live>
+/* No shadow boundary exists — the table is rendered into the page's light
+   DOM, so ordinary selectors style the component's generated cells. */
+.nys-dt { border-collapse: collapse; width: 100%; font-size: .9rem; }
+.nys-dt thead th {
+  text-align: left; background: #16202e; color: #ece5d7;
+  padding: .55rem .8rem; font-weight: 600;
+}
+.nys-dt td { padding: .5rem .8rem; border-bottom: 1px solid #e6e1d5; }
+.nys-dt tbody tr:nth-child(even) { background: #faf8f2; }   /* zebra: reaches generated rows */
+.nys-dt tbody tr:hover { background: #eef4f7; }
+</script>
+
+<!-- ===================================================================== -->
+<!-- THE REAL COMPONENTS (Lit 3, ESM via CDN). Mirrors the blocks above.   -->
+<!-- ===================================================================== -->
+<script type="module">
+  import { LitElement, html, css } from "https://cdn.jsdelivr.net/gh/lit/dist@3/core/lit-core.min.js";
+
+  /* ---- 01 Locked: styled only through public custom properties ---- */
+  class NysLockButton extends LitElement {
+    static properties = { label: {} };
+    static styles = css`
+      :host {
+        --_nys-lockbtn-bg:      var(--nys-lockbtn-bg, var(--nys-color-theme, #1b4965));
+        --_nys-lockbtn-color:   var(--nys-lockbtn-color, #ffffff);
+        --_nys-lockbtn-radius:  var(--nys-lockbtn-radius, 6px);
+        --_nys-lockbtn-padding: var(--nys-lockbtn-padding, .6rem 1.2rem);
+        display: inline-block;
+      }
+      button {
+        background: var(--_nys-lockbtn-bg);
+        color: var(--_nys-lockbtn-color);
+        border-radius: var(--_nys-lockbtn-radius);
+        padding: var(--_nys-lockbtn-padding);
+        border: none; font: inherit; font-weight: 600; cursor: pointer;
+      }
+      button:hover { filter: brightness(1.07); }
+    `;
+    render() {
+      return html`<button>${this.label}</button>`;
+    }
+  }
+  customElements.define("nys-lock-button", NysLockButton);
+
+  /* ---- 02 Themeable via ::part() ---- */
+  class NysTabs extends LitElement {
+    static properties = { selected: { type: Number } };
+    constructor() {
+      super();
+      this.selected = 0;
+      this.tabs = [
+        { label: "Overview", count: 3 },
+        { label: "Activity", count: 12 },
+        { label: "Settings", count: 0 },
+      ];
+    }
+    static styles = css`
+      :host { display: block; font: inherit; }
+      [part~="tablist"] { display: flex; gap: .25rem; border-bottom: 2px solid #d9dde3; }
+      [part~="tab"] {
+        display: flex; align-items: center; gap: .45rem;
+        padding: .5rem .9rem; border: none; background: none;
+        font: inherit; color: #5b6472; cursor: pointer;
+      }
+      [part~="tab--selected"] { color: #1b4965; font-weight: 600; box-shadow: inset 0 -2px 0 #1b4965; }
+      [part~="badge"] {
+        font-size: .68rem; background: #e4e7ec; color: #5b6472;
+        border-radius: 999px; padding: .05rem .42rem; min-width: 1.3em; text-align: center;
+      }
+      [part~="panel"] { padding: 1rem .25rem; color: #3a414c; }
+    `;
+    render() {
+      return html`
+        <div part="tablist" role="tablist">
+          ${this.tabs.map(
+            (t, i) => html`
+              <button
+                part="tab ${i === this.selected ? "tab--selected" : ""}"
+                @click=${() => (this.selected = i)}>
+                <span>${t.label}</span>
+                <span part="badge">${t.count}</span>
+              </button>
+            `
+          )}
+        </div>
+        <div part="panel">${this.tabs[this.selected].label} — panel content lives here.</div>
+      `;
+    }
+  }
+  customElements.define("nys-tabs", NysTabs);
+
+  /* ---- 03a child: exposes a part ---- */
+  class NysMiniButton extends LitElement {
+    static properties = { label: {} };
+    static styles = css`
+      :host { display: inline-block; }
+      button {
+        font: inherit; cursor: pointer;
+        border: 1px solid #1b4965; color: #1b4965; background: #fff;
+        padding: .3rem .75rem; border-radius: 6px;
+      }
+      [part~="label"] { font-weight: 600; }
+    `;
+    render() {
+      return html`<button><span part="label">${this.label}</span></button>`;
+    }
+  }
+  customElements.define("nys-mini-button", NysMiniButton);
+
+  /* ---- 03b parent: forwards the child's part via exportparts ---- */
+  class NysAlert extends LitElement {
+    static styles = css`
+      :host { display: block; }
+      [part~="box"] {
+        display: flex; gap: .75rem; align-items: center;
+        padding: .85rem 1rem; border-radius: 10px;
+        background: #eef4fb; border: 1px solid #cfe0f2;
+      }
+      [part~="text"] { flex: 1; color: #26313d; }
+    `;
+    render() {
+      return html`
+        <div part="box">
+          <span part="text">You have unsaved changes.</span>
+          <nys-mini-button
+            label="Save now"
+            exportparts="label: forwarded-label"
+          ></nys-mini-button>
+        </div>
+      `;
+    }
+  }
+  customElements.define("nys-alert", NysAlert);
+
+  /* ---- 04 Slotted frame ---- */
+  class NysCard extends LitElement {
+    static styles = css`
+      :host {
+        display: block; background: #fff;
+        border: 1px solid #e2e6ec; border-radius: 12px; overflow: hidden;
+      }
+      ::slotted([slot="media"]) { display: block; width: 100%; }
+      ::slotted([slot="body"]) { margin: 0; }
+      ::slotted([slot="body"] *) { color: red; } /* never matches — descendant of a projected node */
+      [part~="body"] { padding: 1rem 1.15rem; }
+      [part~="footer"] {
+        padding: .7rem 1.15rem; border-top: 1px solid #eef0f4;
+        font-size: .82rem; color: #6b7280;
+      }
+    `;
+    render() {
+      return html`
+        <slot name="media"></slot>
+        <div part="body"><slot name="body"></slot></div>
+        <div part="footer"><slot name="footer"></slot></div>
+      `;
+    }
+  }
+  customElements.define("nys-card", NysCard);
+
+  /* ---- 05 Light DOM ---- */
+  class NysDataTable extends LitElement {
+    static properties = { rows: { attribute: false } };
+    constructor() {
+      super();
+      this.rows = [
+        { city: "Albany", region: "Capital District", pop: "99k" },
+        { city: "Buffalo", region: "Western NY", pop: "276k" },
+        { city: "Kingston", region: "Hudson Valley", pop: "24k" },
+      ];
+    }
+    // Returning `this` renders into the light DOM: no shadow root, so static
+    // styles would not apply. (We intentionally define none.)
+    createRenderRoot() {
+      return this;
+    }
+    render() {
+      return html`
+        <table class="nys-dt">
+          <thead>
+            <tr><th>City</th><th>Region</th><th>Population</th></tr>
+          </thead>
+          <tbody>
+            ${this.rows.map(
+              (r) => html`
+                <tr>
+                  <td>${r.city}</td>
+                  <td>${r.region}</td>
+                  <td>${r.pop}</td>
+                </tr>
+              `
+            )}
+          </tbody>
+        </table>
+      `;
+    }
+  }
+  customElements.define("nys-data-table", NysDataTable);
+</script>
+
+<!-- ===================================================================== -->
+<!-- On-page syntax highlighting + live consumer-style injection + nav spy  -->
+<!-- (no external highlighter; everything below is self-contained).         -->
+<!-- ===================================================================== -->
+<script>
+(function () {
+  "use strict";
+
+  /* ---- helpers ---- */
+  const esc = (s) =>
+    s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+  function dedent(src) {
+    let s = src.replace(/^\n+/, "").replace(/\s+$/, "");
+    const lines = s.split("\n");
+    const indents = lines
+      .filter((l) => l.trim().length)
+      .map((l) => (l.match(/^[ \t]*/) || [""])[0].length);
+    const min = indents.length ? Math.min.apply(null, indents) : 0;
+    return lines.map((l) => l.slice(min)).join("\n");
+  }
+
+  // tag a comment span as "bad" (❌) or "good" (✅) so the teaching colour pops
+  function commentClass(text) {
+    if (/❌/.test(text) || /\bDOES NOTHING\b|\bNEVER matches\b|\bnothing\b/.test(text))
+      return "tok-com bad";
+    if (/✅|THE FIX|FIX:/.test(text)) return "tok-com good";
+    return "tok-com";
+  }
+
+  /* ---- CSS highlighter ---- */
+  function hlCSS(code) {
+    code = esc(code);
+    return code.replace(
+      /(\/\*[\s\S]*?\*\/)|(::part\([^)]*\)|::slotted\([^)]*\)|:host|::?[a-z][a-z-]*)|(--[a-zA-Z0-9_-]+)|(#[0-9a-fA-F]{3,8})\b|(\b\d+(?:\.\d+)?(?:px|rem|em|%|vh|vw|s|deg)?\b)|([a-zA-Z-]+)(?=\s*:)/g,
+      function (m, com, pseudo, vr, hex, num, prop) {
+        if (com) return '<span class="' + commentClass(com) + '">' + com + "</span>";
+        if (pseudo) return '<span class="tok-pseudo">' + pseudo + "</span>";
+        if (vr) return '<span class="tok-var">' + vr + "</span>";
+        if (hex) return '<span class="tok-hex">' + hex + "</span>";
+        if (num !== undefined) return '<span class="tok-num">' + num + "</span>";
+        return '<span class="tok-prop">' + prop + "</span>";
+      }
+    );
+  }
+
+  /* ---- HTML / Lit-template highlighter (operates on escaped text) ---- */
+  function hlHTML(code) {
+    code = esc(code);
+    return code.replace(
+      /(&lt;!--[\s\S]*?--&gt;)|(&lt;\/?)([a-zA-Z][\w-]*)|(\$\{[^}]*\})|\b(part|slot|exportparts|name|role|class|label|src|alt|selected|type)\b(?==)|("(?:[^"\\]|\\.)*")|(&gt;)/g,
+      function (m, com, open, tag, interp, attr, str, close) {
+        if (com) return '<span class="' + commentClass(com) + '">' + com + "</span>";
+        if (open !== undefined)
+          return open + '<span class="tok-tag">' + tag + "</span>";
+        if (interp) return '<span class="tok-interp">' + interp + "</span>";
+        if (attr) return '<span class="tok-attr-special">' + attr + "</span>";
+        if (str) return '<span class="tok-str">' + str + "</span>";
+        return '<span class="tok-punc">' + close + "</span>";
+      }
+    );
+  }
+
+  /* ---- JS highlighter (template-free snippets only) ---- */
+  function hlJS(code) {
+    code = esc(code);
+    return code.replace(
+      /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|\b(createRenderRoot|customElements|LitElement|properties|constructor|static|return|class|extends|super|const|this|new|css|html)\b|(\b\d+(?:\.\d+)?\b)/g,
+      function (m, com, str, kw, num) {
+        if (com) return '<span class="' + commentClass(com) + '">' + com + "</span>";
+        if (str) return '<span class="tok-str">' + str + "</span>";
+        if (kw) return '<span class="tok-kw">' + kw + "</span>";
+        return '<span class="tok-num">' + num + "</span>";
+      }
+    );
+  }
+
+  const HIGHLIGHTERS = { css: hlCSS, html: hlHTML, js: hlJS };
+
+  /* ---- render every code block from its text/plain source ---- */
+  document.querySelectorAll("pre[data-src]").forEach(function (pre) {
+    const srcEl = document.getElementById("src-" + pre.dataset.src);
+    if (!srcEl) return;
+    const raw = dedent(srcEl.textContent);
+    const hl = HIGHLIGHTERS[pre.dataset.lang] || esc;
+    pre.innerHTML = hl(raw);
+  });
+
+  /* ---- inject the consumer stylesheets LIVE so the demos really apply
+          them (and the "failing" selectors really fail) ---- */
+  let live = "";
+  document.querySelectorAll('script[type="text/plain"][data-live]').forEach(
+    function (s) { live += "\n" + s.textContent; }
+  );
+  const styleTag = document.createElement("style");
+  styleTag.id = "consumer-styles";
+  styleTag.textContent = live;
+  document.head.appendChild(styleTag);
+
+  /* ---- scroll-spy for the top nav ---- */
+  const links = {};
+  document.querySelectorAll(".topnav a").forEach(function (a) {
+    links[a.getAttribute("href").slice(1)] = a;
+  });
+  const spy = new IntersectionObserver(
+    function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) {
+          Object.values(links).forEach((l) => l.classList.remove("active"));
+          const a = links[e.target.id];
+          if (a) a.classList.add("active");
+        }
+      });
+    },
+    { rootMargin: "-45% 0px -50% 0px", threshold: 0 }
+  );
+  document.querySelectorAll("section.approach").forEach((s) => spy.observe(s));
+})();
+</script>
+</body>
+</html>
